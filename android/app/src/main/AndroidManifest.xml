@@ -1,8 +1,14 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- Release-сборке нужен доступ в сеть: без него API недоступен
+         (Flutter добавляет это разрешение только в debug/profile). -->
+    <uses-permission android:name="android.permission.INTERNET"/>
+    <!-- usesCleartextTraffic: чтобы на показе можно было подключить APK
+         к ноутбуку в той же Wi-Fi по http (облачный API — https). -->
     <application
-        android:label="travel_orders"
+        android:label="Поездки"
         android:name="${applicationName}"
-        android:icon="@mipmap/ic_launcher">
+        android:icon="@mipmap/ic_launcher"
+        android:usesCleartextTraffic="true">
         <activity
             android:name=".MainActivity"
             android:exported="true"
