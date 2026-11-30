@@ -9,7 +9,12 @@ class AppState extends ChangeNotifier {
   AppState(this._prefs) : _baseUrl = _prefs.getString(_key) ?? defaultUrl;
 
   static const _key = 'orchestratorBaseUrl';
-  static const defaultUrl = 'http://localhost:8000';
+
+  /// Адрес API по умолчанию. Для сборок, которые раздаём людям (APK, веб),
+  /// задаётся при сборке: `--dart-define=API_BASE_URL=https://…`.
+  /// Без флага — локальный стенд (`docker compose up`).
+  static const defaultUrl =
+      String.fromEnvironment('API_BASE_URL', defaultValue: 'http://localhost:8000');
 
   final SharedPreferences _prefs;
   String _baseUrl;
@@ -31,6 +36,18 @@ class AppState extends ChangeNotifier {
 
   /// Имитаторы поставщиков: тот же хост, порты 8101–8104 (docker-compose.yml).
   ApiClient simulator(Supplier s) => ApiClient(baseUri.replace(port: s.simulatorPort, path: ''));
+
+  /// Админ-API имитаторов доступен только на локальном стенде: в облаке он
+  /// намеренно закрыт (SIMULATOR_ADMIN_ENABLED=0, без авторизации).
+  bool get simulatorsAvailable {
+    final host = baseUri.host;
+    return host == 'localhost' ||
+        host == '127.0.0.1' ||
+        host == '10.0.2.2' ||
+        host.startsWith('192.168.') ||
+        host.startsWith('10.') ||
+        host.endsWith('.local');
+  }
 
   void ordersChanged() {
     ordersRevision++;

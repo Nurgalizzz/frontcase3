@@ -225,6 +225,19 @@ class _DebugScreenState extends State<DebugScreen> {
                         padding: const EdgeInsets.fromLTRB(20, 4, 20, 32),
                         children: [
                           const ScreenTitle('Сбои поставщиков', subtitle: 'Имитаторы на портах 8101–8104 того же хоста'),
+                          if (!AppScope.of(context).simulatorsAvailable) ...[
+                            const SizedBox(height: 12),
+                            const Glass(
+                              strong: true,
+                              padding: EdgeInsets.all(12),
+                              child: InfoNote(
+                                'Сбои включаются только на локальном стенде (docker compose). '
+                                'В облаке управление имитаторами закрыто — обычные заказы работают.',
+                                color: AppColors.warning,
+                                icon: Icons.info_outline_rounded,
+                              ),
+                            ),
+                          ],
                           if (message != null) ...[
                             const SizedBox(height: 12),
                             Glass(
