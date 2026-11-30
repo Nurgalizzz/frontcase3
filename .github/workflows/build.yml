@@ -1,0 +1,94 @@
+# Сборка приложения для тех, у кого нет симулятора:
+#  - APK для Android → GitHub Releases (тег apk-latest, файл poezdki.apk);
+#  - веб-версия → GitHub Pages (https://<owner>.github.io/frontcase3/).
+#
+# Адрес API берётся из переменной репозитория API_BASE_URL
+# (Settings → Secrets and variables → Actions → Variables); если её нет —
+# облачный стенд по умолчанию ниже.
+
+name: Build APK and Web
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+env:
+  FLUTTER_VERSION: "3.50.0"
+  API_BASE_URL: ${{ vars.API_BASE_URL || 'https://isnumber3-production.up.railway.app' }}
+
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write # создать релиз с APK
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          channel: stable
+          cache: true
+
+      - run: flutter pub get
+
+      - name: Собрать APK
+        run: |
+          flutter build apk --release --dart-define=API_BASE_URL="$API_BASE_URL"
+          cp build/app/outputs/flutter-apk/app-release.apk poezdki.apk
+
+      - name: Опубликовать в Releases (apk-latest)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release delete apk-latest --yes --cleanup-tag || true
+          gh release create apk-latest poezdki.apk \
+            --target "$GITHUB_SHA" \
+            --title "Поездки — APK для Android" \
+            --notes "Сборка из коммита ${GITHUB_SHA::7}. API: $API_BASE_URL. Установка: скачать poezdki.apk на телефон и разрешить установку из неизвестных источников."
+
+  web:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          channel: stable
+          cache: true
+
+      - run: flutter pub get
+
+      - name: Собрать веб-версию
+        run: |
+          flutter build web --release \
+            --dart-define=API_BASE_URL="$API_BASE_URL" \
+            --base-href "/${{ github.event.repository.name }}/"
+
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: build/web
+
+  deploy-web:
+    needs: web
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4
